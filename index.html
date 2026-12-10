@@ -77,9 +77,11 @@
    Each record has 3 fields; 18 of 90 fields per set carry a planted near-miss error.
    ===================================================================== */
 
-const VERSION = "1.1";
-// Self-run link: index.html?p=N opens the participant flow for participant N (fixed full length, Confirm-all mode).
+const VERSION = "1.2";
+// Self-run link: index.html?p=N opens the participant flow for participant N (Confirm-all mode).
+// Short session (15 screens per condition) by default; add &len=full for 30 screens per condition.
 const URLP = new URLSearchParams(location.search);
+const SELF_LEN = URLP.get("len") === "full" ? "full" : "short";
 const SELF_PID = parseInt(URLP.get("p"), 10) > 0 ? parseInt(URLP.get("p"), 10) : null;
 const FIELDS = ["category", "product", "action"];
 const FIELD_LABEL = { category: "Category", product: "Product", action: "Requested action" };
@@ -297,7 +299,7 @@ function screenWelcome() {
     ${phone ? "" : `<div class="panel" style="background:#fdecea"><b>Please open this link on your phone.</b> The study is about phone interfaces, so a laptop or desktop cannot be used.</div>`}
     <div class="panel">
       <p>Thank you for helping with my CSE 518 (Human-Computer Interaction) course project at Stony Brook University.</p>
-      <p>You will check values that an AI filled in for short customer-support messages, and fix the wrong ones, using three different phone interfaces. It takes about <b>25 minutes</b>.</p>
+      <p>You will check values that an AI filled in for short customer-support messages, and fix the wrong ones, using three different phone interfaces. It takes about <b>${SELF_LEN === "full" ? 25 : 15} minutes</b>.</p>
       <p><b>Before you start:</b> sit somewhere quiet where you can speak a single word out loud, hold the phone in your hand, and do not switch to other apps until the end. If you get interrupted, just come back to this link and it will continue where you left off.</p>
       <p class="muted">What is recorded: your answers, your taps and timings, and the words the speech recognizer heard. No name, no audio, no contacts. Speech recognition is done by your phone's browser. You can stop at any time by closing the page. Your data is only sent if you tap "Send my results" at the end.</p>
     </div>
@@ -322,7 +324,7 @@ function screenWelcome() {
     const v = id => document.getElementById(id).value;
     if (!v("age") || !v("voice") || !v("eng")) { alertBox("Please answer the three questions."); return; }
     if (!document.getElementById("consent").checked) { alertBox("Please tick the consent box to continue."); return; }
-    S = { version: VERSION, self: true, mode: "all", len: "full", pid: SELF_PID, started: new Date().toISOString(), ua: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio],
+    S = { version: VERSION, self: true, mode: "all", len: SELF_LEN, pid: SELF_PID, started: new Date().toISOString(), ua: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio],
       coarse_pointer: phone, speech: !!SR, demo: { age: v("age"), voice_use: v("voice"), english_first: v("eng") },
       plan: planFor(SELF_PID), blockIdx: 0, phase: "intro", trialIdx: 0, trials: [], ratings: [], events: [] };
     save(); route();

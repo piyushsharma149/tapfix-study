@@ -44,7 +44,7 @@ README.md             This file.
 
 There are two ways to run a participant.
 
-**Self-run on the participant's own phone (used in this study).** Send participant N the link `https://piyushsharma149.github.io/tapfix-study/?p=N`. The link fixes the participant number, the full session length and the Confirm-all mode. The participant sees a consent and demographics screen (age range, how often they use voice input, whether English is their first language) and a microphone check, then the three conditions in their counterbalanced order. At the end, **Send my results** opens the phone's share sheet with one JSON file, which they send back by message or email. If they leave and reopen the link, the session resumes.
+**Self-run on the participant's own phone (used in this study).** Send participant N the link `https://piyushsharma149.github.io/tapfix-study/?p=N`. The link fixes the participant number and the Confirm-all mode, and runs the short session (15 screens per condition, 9 planted errors, about 15 minutes). Add `&len=full` for 30 screens per condition. The participant sees a consent and demographics screen (age range, how often they use voice input, whether English is their first language) and a microphone check, then the three conditions in their counterbalanced order. At the end, **Send my results** opens the phone's share sheet with one JSON file, which they send back by message or email. If they leave and reopen the link, the session resumes.
 
 **Researcher-run on one phone.** Open the link without `?p=`. Enter the participant number (1 to 12; use 90 and up for pilots, which the analysis drops) and hand over the phone. At the end, tap **Download this participant's data**. The start screen can also export all sessions stored on the phone.
 

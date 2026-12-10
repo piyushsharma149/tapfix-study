@@ -56,7 +56,8 @@
   .mic.on { background: #c62828; animation: pulse 1s infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(198,40,40,.15); } }
   .heard { font-size: 14px; color: #3a3a3c; }
-  .next { position: sticky; bottom: 10px; }
+  /* Not sticky: a pinned bar covered the lower chips and cards on small phones, so taps there hit Confirm all. */
+  .next { margin-top: 14px; }
   .scale { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
   .scale button { height: 48px; border-radius: 10px; border: 2px solid #d5d8e2; background: #fff; font-size: 17px; font-weight: 600; }
   .scale button.sel { border-color: #2f5bea; background: #e8eefc; }
@@ -77,7 +78,7 @@
    Each record has 3 fields; 18 of 90 fields per set carry a planted near-miss error.
    ===================================================================== */
 
-const VERSION = "1.2";
+const VERSION = "1.3";
 // Self-run link: index.html?p=N opens the participant flow for participant N (Confirm-all mode).
 // Short session (15 screens per condition) by default; add &len=full for 30 screens per condition.
 const URLP = new URLSearchParams(location.search);
@@ -190,7 +191,14 @@ function shuffle(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i =
 // ---------- Session state (persisted so a reload resumes) ----------
 const LS_KEY = "tapfix_session_v1", LS_DONE = "tapfix_done_v1";
 let S = null;
-function save() { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+function save() { if (S && S.finished) return saveDone(); localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+// A finished session lives only in the done list (updated in place, e.g. with share events), so it no longer shows as "unfinished".
+function saveDone() {
+  const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]");
+  const i = done.findIndex(d => d.pid === S.pid && d.started === S.started);
+  if (i >= 0) done[i] = S; else done.push(S);
+  localStorage.setItem(LS_DONE, JSON.stringify(done)); localStorage.removeItem(LS_KEY);
+}
 function now() { return Math.round(performance.timeOrigin + performance.now()); }
 // Time the page spends hidden (participant switched apps). Each trial row records hidden_ms so interrupted trials can be dropped.
 let hiddenAcc = 0, hiddenSince = null;
@@ -242,10 +250,10 @@ function screenHome() {
       <label class="muted">Participant number (1 to 12, pilots 90+)</label>
       <input id="pid" class="text" type="number" inputmode="numeric" min="1" max="99">
       <div id="planview" class="muted" style="margin-top:8px"></div>
-      <label class="muted" style="display:block;margin-top:10px">Confirmation mode (keep the same for every participant)</label>
-      <label class="muted" style="display:block;margin-top:10px">Session length (keep the same for every participant)</label>
+      <label class="muted" style="display:block;margin-top:10px" for="len">Session length (keep the same for every participant)</label>
       <select id="len" class="text"><option value="full">Full: 30 screens per condition (18 planted errors), about 25 min</option><option value="short">Short: 15 screens per condition (9 planted errors), about 13 min</option></select>
-      <select id="mode" class="text" style="margin-top:6px"><option value="all">One "Confirm all" tap per record (recommended)</option><option value="each">Confirm each field separately</option></select>
+      <label class="muted" style="display:block;margin-top:10px" for="mode">Confirmation mode (keep the same for every participant)</label>
+      <select id="mode" class="text"><option value="all">One "Confirm all" tap per record (recommended)</option><option value="each">Confirm each field separately</option></select>
       <button class="btn" id="start">Start session</button>
     </div>
     ${saved ? `<div class="panel"><b>Unfinished session found</b> (P${esc(JSON.parse(saved).pid)}).
@@ -495,8 +503,7 @@ function runTrial(cond, rec, total) {
 
 // ---------- End + export ----------
 function screenDone() {
-  if (!S.finished) { S.finished = new Date().toISOString(); logEv("session_end");
-    const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]"); done.push(S); localStorage.setItem(LS_DONE, JSON.stringify(done)); save(); }
+  if (!S.finished) { S.finished = new Date().toISOString(); logEv("session_end"); saveDone(); }
   const main = S.trials.filter(t => !t.practice);
   const by = c => main.filter(t => t.cond === c);
   const sum = c => { const r = by(c); return { n: r.length, ms: r.length ? Math.round(r.reduce((a, t) => a + t.ms, 0) / r.length) : 0,
@@ -532,19 +539,21 @@ function download(name, text, type) {
 }
 function exportSessions(sessions, tag) {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  download(`tapfix_trials_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.trials)), "text/csv");
-  setTimeout(() => download(`tapfix_ratings_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.ratings)), "text/csv"), 400);
-  setTimeout(() => download(`tapfix_full_${tag}_${stamp}.json`, JSON.stringify(sessions), "application/json"), 800);
+  // The full JSON goes first, inside the tap: phones often block the later, delayed downloads, and the JSON alone is enough for analysis.py.
+  download(`tapfix_full_${tag}_${stamp}.json`, JSON.stringify(sessions), "application/json");
+  setTimeout(() => download(`tapfix_trials_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.trials)), "text/csv"), 400);
+  setTimeout(() => download(`tapfix_ratings_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.ratings)), "text/csv"), 800);
 }
-function sessionFileName(s) { return `tapfix_full_P${s.pid}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`; }
+function sessionFileName(s, ext) { return `tapfix_full_P${s.pid}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${ext || "json"}`; }
 async function shareSession(s) {
-  const out = document.getElementById("sendres"), name = sessionFileName(s), text = JSON.stringify([s]);
-  const file = new File([text], name, { type: "application/json" });
+  // Shared as .txt (same JSON content): Chrome on Android refuses to share .json files, so the share sheet never opened there.
+  const out = document.getElementById("sendres"), name = sessionFileName(s, "txt"), text = JSON.stringify([s]);
+  const file = new File([text], name, { type: "text/plain" });
   logEv("share_try"); save();
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: "TapFix results P" + s.pid }); out.textContent = "Sent. Thank you! You can close this page."; logEv("share_ok"); save(); }
     catch (e) { out.textContent = e.name === "AbortError" ? "Cancelled. Tap Send my results again." : "Sending failed (" + e.name + "). Use Save the file instead."; }
-  } else { out.textContent = "This browser cannot send files directly. The file is being saved instead; attach it to a message."; download(name, text, "application/json"); }
+  } else { out.textContent = "This browser cannot send files directly. The file is being saved instead; attach it to a message."; download(sessionFileName(s), text, "application/json"); }
 }
 function exportAll() { const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]"); if (!done.length) { alertBox("No finished sessions yet."); return; } exportSessions(done, "ALL"); }
 

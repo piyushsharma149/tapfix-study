@@ -50,10 +50,11 @@ def klm(mode="all", s_speech=S_SPEECH):
 
 
 def load(folder):
-    """Reads tapfix_trials_*.csv / tapfix_ratings_*.csv (researcher exports) and tapfix_full_*.json.
+    """Reads tapfix_trials_*.csv / tapfix_ratings_*.csv (researcher exports) and tapfix_full_*.json / .txt.
     Self-run participants send only the JSON, so trials and ratings are also rebuilt from it."""
     sessions = []
-    for f in sorted(glob.glob(os.path.join(folder, "tapfix_full_*.json"))):
+    # Self-run phones share the same JSON as tapfix_full_*.txt (Android Chrome cannot share .json files).
+    for f in sorted(glob.glob(os.path.join(folder, "tapfix_full_*.json")) + glob.glob(os.path.join(folder, "tapfix_full_*.txt"))):
         sessions += json.load(open(f))
     tcsv = [pd.read_csv(f) for f in glob.glob(os.path.join(folder, "tapfix_trials_*.csv"))]
     rcsv = [pd.read_csv(f) for f in glob.glob(os.path.join(folder, "tapfix_ratings_*.csv"))]

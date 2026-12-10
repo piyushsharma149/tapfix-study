@@ -38,13 +38,13 @@ README.md             This file.
 | `screenWelcome` | Participant-facing start for self-run links (`?p=N`): consent, three demographic questions, mic check. |
 | `screenHome`, `route` | Researcher setup screen (participant number, session length, confirmation mode, mic test, data export) and the flow: instructions, then practice, trials and an ease rating for each condition. |
 | `runTrial` | Renders one record in the right condition, handles the interaction, and writes one trial row. |
-| `screenDone`, `shareSession`, `exportSessions` | End screen. Self-run: sends one JSON file through the phone's share sheet (download as fallback). Researcher-run: shows a summary and downloads the trials CSV, the ratings CSV and the full JSON with events. |
+| `screenDone`, `shareSession`, `exportSessions` | End screen. Self-run: sends one results file (JSON content, named `.txt` because Chrome on Android cannot share `.json`) through the phone's share sheet (download as fallback). Researcher-run: shows a summary and downloads the full JSON with events first, then the trials CSV and the ratings CSV. |
 
 ## Running a session
 
 There are two ways to run a participant.
 
-**Self-run on the participant's own phone (used in this study).** Send participant N the link `https://piyushsharma149.github.io/tapfix-study/?p=N`. The link fixes the participant number and the Confirm-all mode, and runs the short session (15 screens per condition, 9 planted errors, about 15 minutes). Add `&len=full` for 30 screens per condition. The participant sees a consent and demographics screen (age range, how often they use voice input, whether English is their first language) and a microphone check, then the three conditions in their counterbalanced order. At the end, **Send my results** opens the phone's share sheet with one JSON file, which they send back by message or email. If they leave and reopen the link, the session resumes.
+**Self-run on the participant's own phone (used in this study).** Send participant N the link `https://piyushsharma149.github.io/tapfix-study/?p=N`. The link fixes the participant number and the Confirm-all mode, and runs the short session (15 screens per condition, 9 planted errors, about 15 minutes). Add `&len=full` for 30 screens per condition. The participant sees a consent and demographics screen (age range, how often they use voice input, whether English is their first language) and a microphone check, then the three conditions in their counterbalanced order. At the end, **Send my results** opens the phone's share sheet with one results file (`tapfix_full_P<N>_*.txt`, JSON inside), which they send back by message or email. If they leave and reopen the link, the session resumes.
 
 **Researcher-run on one phone.** Open the link without `?p=`. Enter the participant number (1 to 12; use 90 and up for pilots, which the analysis drops) and hand over the phone. At the end, tap **Download this participant's data**. The start screen can also export all sessions stored on the phone.
 
@@ -59,7 +59,7 @@ Each condition has 4 practice screens, then 30 screens (15 in a short session), 
 * `<field>_sugg`, `<field>_truth`, `<field>_final`, `<field>_ok`, `<field>_method` (accept, dropdown, keyboard, chip, voice or voice+chip), `<field>_voice_n`, `<field>_voice_wrong`, `<field>_voice_heard`
 * `has_error`, `wrong_accepted` (a planted error left in place), `caught` (a planted error corrected), `introduced` (a correct value changed to a wrong one), `all_correct`
 
-`tapfix_full_*.json` holds the full sessions: trials, ratings, demographics, device user agent, and the event log, which has the voice latency for each recognition. Self-run participants send only this file; `analysis.py` rebuilds the trial and rating tables from it. If a participant ran the study twice, only their first finished session is kept.
+`tapfix_full_*.json` holds the full sessions: trials, ratings, demographics, device user agent, and the event log, which has the voice latency for each recognition. Self-run participants send only this file, as `tapfix_full_*.txt` with the same JSON content when it goes through the share sheet; `analysis.py` rebuilds the trial and rating tables from it. If a participant ran the study twice, only their first finished session is kept.
 
 ## Analysis
 

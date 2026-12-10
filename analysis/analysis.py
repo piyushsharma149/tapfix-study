@@ -1,16 +1,3 @@
-"""TapFix study analysis.
-
-Usage:
-    pip install pandas scipy statsmodels
-    python analysis.py data/            # folder holding the tapfix_trials_*.csv, tapfix_ratings_*.csv, tapfix_full_*.json exports
-
-What it does (matches what Lectures 17 to 20 teach):
-  * drops practice trials and pilot participants (pid >= 90)
-  * per participant x condition: mean time per record, wrong-acceptance rate, catch rate, errors introduced
-  * one-way repeated-measures ANOVA across the 3 conditions (Baseline, Large-touch, TapFix)
-  * post hoc paired t-tests with Holm correction, plus Friedman/Wilcoxon as a non-parametric check
-  * Keystroke-Level Model: predicted vs observed time per record type, and the measured speech operator
-"""
 import glob, json, os, sys
 import numpy as np
 import pandas as pd
@@ -19,28 +6,26 @@ from scipy import stats
 COND = {"B": "Baseline", "L": "Large-touch", "T": "TapFix"}
 FIELDS = ["category", "product", "action"]
 
-# ---------------- KLM (operator values from Lecture 8) ----------------
 OP = {"M": 1.2, "P": 1.1, "B": 0.1, "K": 0.2}
-S_SPEECH = 1.5          # placeholder until measured: utterance + recognizer latency (replaced below by the measured median)
+S_SPEECH = 1.5
 AVG_PRODUCT_CHARS = np.mean([len(p) for p in ["Headphones", "Earbuds", "Laptop", "Tablet", "Phone", "Smartwatch"]])
 
 
 def klm(mode="all", s_speech=S_SPEECH):
     M, P, B, K = OP["M"], OP["P"], OP["B"], OP["K"]
     tap = P + B
-    verify = 3 * M                                     # check each of the 3 fields against the message
+    verify = 3 * M
     pred = {}
-    # Baseline: standard form, one Submit tap
     pred[("B", "none")] = verify + tap
-    pred[("B", "category")] = pred[("B", "action")] = verify + tap + M + tap + tap        # open dropdown, find, pick, submit
-    pred[("B", "product")] = verify + tap + AVG_PRODUCT_CHARS * K + M + AVG_PRODUCT_CHARS * K + tap  # focus, delete, think, type, submit
+    pred[("B", "category")] = pred[("B", "action")] = verify + tap + M + tap + tap
+    pred[("B", "product")] = verify + tap + AVG_PRODUCT_CHARS * K + M + AVG_PRODUCT_CHARS * K + tap
     if mode == "all":
         for c in "LT":
-            pred[(c, "none")] = verify + tap                                              # Confirm all
+            pred[(c, "none")] = verify + tap
         for f in FIELDS:
-            pred[("L", f)] = verify + tap + M + tap + tap                                  # tap field, find chip, tap chip, confirm all
-            pred[("T", f)] = verify + tap + s_speech + M + tap                             # tap field, speak, check what was heard, confirm all
-    else:  # confirm each field separately
+            pred[("L", f)] = verify + tap + M + tap + tap
+            pred[("T", f)] = verify + tap + s_speech + M + tap
+    else:
         for c in "LT":
             pred[(c, "none")] = 3 * (M + tap) + tap
         for f in FIELDS:
@@ -49,21 +34,38 @@ def klm(mode="all", s_speech=S_SPEECH):
     return pred
 
 
+VERSION_FROM = {"1.0": "2026-12-09T00:00", "1.1": "2026-12-10T00:10", "1.2": "2026-12-10T00:45", "1.3": "2026-12-10T01:00"}
+
+
+def check_session(s):
+    pid, why = s.get("pid"), []
+    v = s.get("version", "")
+    if v in VERSION_FROM and s.get("started", "") < VERSION_FROM[v]:
+        why.append(f"started {s.get('started')} before app version {v} existed")
+    main = [t for t in s.get("trials", []) if not t.get("practice")]
+    if not s.get("finished") or len(main) == 0:
+        why.append("session not finished")
+    elif np.median([t["ms"] for t in main]) < 1500:
+        why.append(f"click-through: median {np.median([t['ms'] for t in main]):.0f} ms per screen")
+    if why and pid is not None and pid < 90:
+        print(f"EXCLUDED P{pid}: " + "; ".join(why))
+    return not why
+
+
 def load(folder):
-    """Reads tapfix_trials_*.csv / tapfix_ratings_*.csv (researcher exports) and tapfix_full_*.json / .txt.
-    Self-run participants send only the JSON, so trials and ratings are also rebuilt from it."""
     sessions = []
-    # Self-run phones share the same JSON as tapfix_full_*.txt (Android Chrome cannot share .json files).
     for f in sorted(glob.glob(os.path.join(folder, "tapfix_full_*.json")) + glob.glob(os.path.join(folder, "tapfix_full_*.txt"))):
         sessions += json.load(open(f))
+    sessions = [s for s in sessions if check_session(s)]
     tcsv = [pd.read_csv(f) for f in glob.glob(os.path.join(folder, "tapfix_trials_*.csv"))]
     rcsv = [pd.read_csv(f) for f in glob.glob(os.path.join(folder, "tapfix_ratings_*.csv"))]
     tjson = [pd.DataFrame(s.get("trials", [])) for s in sessions if s.get("trials")]
     rjson = [pd.DataFrame(s.get("ratings", [])) for s in sessions if s.get("ratings")]
+    if not (tcsv or tjson):
+        sys.exit("No usable sessions left after the data-quality check.")
     trials = pd.concat(tcsv + tjson, ignore_index=True).drop_duplicates(subset=["pid", "rec", "t_start"])
     ratings = pd.concat(rcsv + rjson, ignore_index=True).drop_duplicates() if (rcsv or rjson) else pd.DataFrame()
     events = [e for s in sessions for e in s.get("events", [])]
-    # One session per participant: if someone ran the study twice, keep the first finished session.
     first = {}
     for s in sorted(sessions, key=lambda s: s.get("started", "")):
         if s.get("finished") and s["pid"] not in first:
@@ -127,8 +129,6 @@ def main(folder):
         print(f"  devices: {ios} iOS, {len(d) - ios} other;  not a touch device: {int((d.coarse == False).sum())}")
 
     main_["s"] = main_.ms / 1000
-    # Time is only meaningful while the page was on screen: trials where the participant left the app are dropped
-    # from the time analysis (they still count for accuracy).
     if "hidden_ms" in main_:
         main_["hidden_ms"] = main_.hidden_ms.fillna(0)
         nint = int((main_.hidden_ms > 0).sum())
@@ -174,7 +174,6 @@ def main(folder):
         except Exception:
             pass
 
-    # ---- Voice ----
     tf = main_[main_.cond == "T"]
     vn = sum(tf[f + "_voice_n"].sum() for f in FIELDS)
     vw = sum(tf[f + "_voice_wrong"].sum() for f in FIELDS)
@@ -187,11 +186,10 @@ def main(folder):
             s_meas = float(lat.median())
             print(f"  measured speech operator S (start listening to result): median {s_meas:.2f}s, IQR {lat.quantile(.25):.2f} to {lat.quantile(.75):.2f}s")
 
-    # ---- KLM predicted vs observed ----
     print(f"\n=== KLM: predicted vs observed (mode '{mode}', S = {s_meas:.2f}s) ===")
     pred = klm(mode, s_meas)
     main_["rtype"] = main_.err_field.fillna("").replace("", "none")
-    ok = main_[main_.wrong_accepted == 0]     # only trials where the person did what the model assumes
+    ok = main_[main_.wrong_accepted == 0]
     rows = []
     for (c, rt), g in ok.groupby(["cond", "rtype"]):
         p_ = pred.get((c, rt))

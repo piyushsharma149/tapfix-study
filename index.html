@@ -26,7 +26,6 @@
   .msg .from { font-size: 12px; color: #6b6b70; margin-bottom: 4px; }
   .ai-tag { font-size: 12px; color: #6b6b70; margin: 12px 2px 6px; }
 
-  /* ---------- Baseline: standard mobile form ---------- */
   .bl-form { background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   .bl-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eee; }
   .bl-row:last-child { border-bottom: 0; }
@@ -36,7 +35,6 @@
   .bl-submit { margin-top: 12px; width: 120px; margin-left: auto; display: block; border: 0; border-radius: 8px;
     padding: 9px 12px; font-size: 15px; font-weight: 600; background: #2f5bea; color: #fff; }
 
-  /* ---------- Large-target conditions ---------- */
   .card { background: #fff; border-radius: 14px; margin: 10px 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden;
     border: 2px solid transparent; }
   .card.done { border-color: #2e7d32; }
@@ -56,7 +54,7 @@
   .mic.on { background: #c62828; animation: pulse 1s infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(198,40,40,.15); } }
   .heard { font-size: 14px; color: #3a3a3c; }
-  /* Not sticky: a pinned bar covered the lower chips and cards on small phones, so taps there hit Confirm all. */
+
   .next { margin-top: 14px; }
   .scale { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
   .scale button { height: 48px; border-radius: 10px; border: 2px solid #d5d8e2; background: #fff; font-size: 17px; font-weight: 600; }
@@ -69,18 +67,8 @@
 <div id="app"></div>
 <script>
 "use strict";
-/* =====================================================================
-   TapFix study app. Single file, no server, no live model.
-   Conditions: B = Baseline (small dropdowns + keyboard)
-               L = Large-touch (large confirm targets, chip repair)
-               T = TapFix (large confirm targets, chip OR voice repair)
-   Data: 30 scenarios x 3 paraphrases = 3 matched sets (A, B, C) of 30 records.
-   Each record has 3 fields; 18 of 90 fields per set carry a planted near-miss error.
-   ===================================================================== */
 
 const VERSION = "1.3";
-// Self-run link: index.html?p=N opens the participant flow for participant N (Confirm-all mode).
-// Short session (15 screens per condition) by default; add &len=full for 30 screens per condition.
 const URLP = new URLSearchParams(location.search);
 const SELF_LEN = URLP.get("len") === "full" ? "full" : "short";
 const SELF_PID = parseInt(URLP.get("p"), 10) > 0 ? parseInt(URLP.get("p"), 10) : null;
@@ -98,7 +86,6 @@ function actionMiss(cat, act) {
   return { Refund: "Replacement", Replacement: "Refund", Repair: "Replacement", Cancel: "Refund" }[act];
 }
 
-// [category, action, paraphrase for set A, set B, set C]. {p} = product (lower case in text).
 const SCENARIOS = [
   ["Delivery","Replacement","My {p} showed up with a cracked case and the box was crushed in shipping. Please send me a new one.","The courier left my {p} out in the rain and it arrived damaged. I'd like a replacement shipped out.","My {p} arrived dented from the delivery. I don't want my money back, just a fresh one."],
   ["Billing","Refund","I was charged twice for the same {p} order. Please refund the extra charge.","My card shows two payments for one {p}. I want the duplicate payment refunded.","You billed me two times for my {p}. Please refund the second charge."],
@@ -138,7 +125,6 @@ const PRACTICE = [
   ["Returns","Refund","Laptop","I'm returning my {p} because I don't need it. I want a refund.", "category"]
 ];
 
-// ---------- Build the three matched record sets ----------
 function buildSets() {
   const sets = {};
   ["A", "B", "C"].forEach((setName, s) => {
@@ -147,7 +133,7 @@ function buildSets() {
       const truth = { category: sc[0], product, action: sc[1] };
       const sugg = Object.assign({}, truth);
       let errField = null;
-      if (i < 18) { // scenarios 1..18 carry one planted error; which field rotates by set
+      if (i < 18) {
         errField = FIELDS[(i + s) % 3];
         if (errField === "category") sugg.category = CAT_MISS[truth.category];
         if (errField === "product") sugg.product = PRODUCT_PAIR[truth.product];
@@ -168,11 +154,7 @@ function buildSets() {
 }
 const SETS = buildSets();
 
-// ---------- Counterbalancing ----------
-// All 6 orders of 3 conditions; participant p uses order (p-1) mod 6.
 const ORDERS = [["B","L","T"],["B","T","L"],["L","B","T"],["L","T","B"],["T","B","L"],["T","L","B"]];
-// Record set is tied to the condition (not the position), rotated so that over 12 participants
-// every condition is paired with every set exactly 4 times and sits in every position exactly 4 times.
 function planFor(pid) {
   const order = ORDERS[(pid - 1) % 6];
   const g = ((pid - 1) + Math.floor((pid - 1) / 6)) % 3;
@@ -181,18 +163,14 @@ function planFor(pid) {
 }
 const COND_NAME = { B: "Standard form", L: "Large tap", T: "TapFix (tap or speak)" };
 
-// Short sessions use the odd-numbered scenarios: 15 records, 9 planted errors (3 per field).
 function mainList(set) { return SETS[set].filter(r => S.len !== "short" || (r.scenario - 1) % 2 === 0); }
 
-// ---------- Seeded shuffle ----------
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function shuffle(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// ---------- Session state (persisted so a reload resumes) ----------
 const LS_KEY = "tapfix_session_v1", LS_DONE = "tapfix_done_v1";
 let S = null;
 function save() { if (S && S.finished) return saveDone(); localStorage.setItem(LS_KEY, JSON.stringify(S)); }
-// A finished session lives only in the done list (updated in place, e.g. with share events), so it no longer shows as "unfinished".
 function saveDone() {
   const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]");
   const i = done.findIndex(d => d.pid === S.pid && d.started === S.started);
@@ -200,7 +178,6 @@ function saveDone() {
   localStorage.setItem(LS_DONE, JSON.stringify(done)); localStorage.removeItem(LS_KEY);
 }
 function now() { return Math.round(performance.timeOrigin + performance.now()); }
-// Time the page spends hidden (participant switched apps). Each trial row records hidden_ms so interrupted trials can be dropped.
 let hiddenAcc = 0, hiddenSince = null;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenSince = now(); logEv("page_hidden"); }
@@ -208,7 +185,6 @@ document.addEventListener("visibilitychange", () => {
 });
 function logEv(type, data) { if (!S) return; S.events.push(Object.assign({ t: now(), pid: S.pid, block: S.blockIdx, phase: S.phase, trial: S.trialIdx, type }, data || {})); }
 
-// ---------- Speech ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SYN = {
   category: { bill: "Billing", billing: "Billing", charge: "Billing", payment: "Billing", deliver: "Delivery", delivery: "Delivery", shipping: "Delivery", shipment: "Delivery",
@@ -220,7 +196,6 @@ const SYN = {
 };
 function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
   for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
-// Rank the field's closed vocabulary against all recognizer alternatives.
 function rankOptions(field, transcripts) {
   const scores = {}; OPTIONS[field].forEach(o => scores[o] = 0);
   transcripts.forEach((tr, rank) => {
@@ -235,13 +210,11 @@ function rankOptions(field, transcripts) {
   return OPTIONS[field].slice().sort((a, b) => scores[b] - scores[a]).filter(o => scores[o] > 0);
 }
 
-// ---------- Rendering helpers ----------
 const app = document.getElementById("app");
 function h(html) { app.innerHTML = html; window.scrollTo(0, 0); }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z]/g, ""); }
 
-// ---------- Screens ----------
 function screenHome() {
   const saved = localStorage.getItem(LS_KEY);
   const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]");
@@ -385,7 +358,6 @@ function route() {
   }
 }
 
-// ---------- One trial ----------
 function runTrial(cond, rec, total) {
   const st = { final: Object.assign({}, rec.sugg), method: { category: "accept", product: "accept", action: "accept" },
     edits: { category: 0, product: 0, action: 0 }, confirmed: { category: false, product: false, action: false },
@@ -434,9 +406,8 @@ function runTrial(cond, rec, total) {
     return;
   }
 
-  // Large-target conditions (L and T)
-  const ALL = S.mode === "all"; // "all": one Confirm-all tap per record; "each": confirm every field
-  let rec_ = null; // active recognizer
+  const ALL = S.mode === "all";
+  let rec_ = null;
   function stopRec() { if (rec_) { try { rec_.abort(); } catch (e) {} rec_ = null; } }
   function render() {
     h(head + FIELDS.map(f => {
@@ -487,7 +458,7 @@ function runTrial(cond, rec, total) {
         if (st.method[f] === "voice" && ranked[0] !== st.final[f]) st.voiceWrong[f]++;
         st.final[f] = ranked[0]; st.edits[f]++; st.method[f] = ranked[0] === rec.sugg[f] ? "accept" : "voice";
         st.confirmed[f] = true; st.lastVoice[f] = ranked.slice(1, 3);
-        render(); // keep card open so a mishearing costs one tap
+        render();
         const hd = document.getElementById("heard"); if (hd) hd.innerHTML = `Heard "<b>${esc(heard[0])}</b>". Set to <b>${esc(ranked[0])}</b>. Wrong? Tap the right one.`;
       } else {
         const hd = document.getElementById("heard"); if (hd) hd.innerHTML = `Heard "${esc(heard[0] || "")}", no match. Tap the mic to retry, or tap a value.`;
@@ -501,7 +472,6 @@ function runTrial(cond, rec, total) {
   render();
 }
 
-// ---------- End + export ----------
 function screenDone() {
   if (!S.finished) { S.finished = new Date().toISOString(); logEv("session_end"); saveDone(); }
   const main = S.trials.filter(t => !t.practice);
@@ -539,14 +509,12 @@ function download(name, text, type) {
 }
 function exportSessions(sessions, tag) {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  // The full JSON goes first, inside the tap: phones often block the later, delayed downloads, and the JSON alone is enough for analysis.py.
   download(`tapfix_full_${tag}_${stamp}.json`, JSON.stringify(sessions), "application/json");
   setTimeout(() => download(`tapfix_trials_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.trials)), "text/csv"), 400);
   setTimeout(() => download(`tapfix_ratings_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.ratings)), "text/csv"), 800);
 }
 function sessionFileName(s, ext) { return `tapfix_full_P${s.pid}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${ext || "json"}`; }
 async function shareSession(s) {
-  // Shared as .txt (same JSON content): Chrome on Android refuses to share .json files, so the share sheet never opened there.
   const out = document.getElementById("sendres"), name = sessionFileName(s, "txt"), text = JSON.stringify([s]);
   const file = new File([text], name, { type: "text/plain" });
   logEv("share_try"); save();
@@ -557,7 +525,7 @@ async function shareSession(s) {
 }
 function exportAll() { const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]"); if (!done.length) { alertBox("No finished sessions yet."); return; } exportSessions(done, "ALL"); }
 
-window.TAPFIX = { SETS, planFor, rankOptions }; // for testing
+window.TAPFIX = { SETS, planFor, rankOptions };
 route();
 </script>
 </body>

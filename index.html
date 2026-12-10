@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TapFix Study</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #f2f2f5; color: #1c1c1e;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #app { max-width: 430px; margin: 0 auto; min-height: 100vh; padding: 12px 14px 40px; }
+  h1 { font-size: 22px; margin: 8px 0 12px; }
+  h2 { font-size: 18px; margin: 6px 0 10px; }
+  p, li { font-size: 15px; line-height: 1.45; }
+  .muted { color: #6b6b70; font-size: 13px; }
+  .panel { background: #fff; border-radius: 12px; padding: 14px; margin: 10px 0; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 15px; font-size: 17px; font-weight: 600;
+    background: #2f5bea; color: #fff; margin: 10px 0; cursor: pointer; }
+  .btn.secondary { background: #e4e6ee; color: #1c1c1e; }
+  .btn.danger { background: #c62828; }
+  .btn:disabled { background: #b9bdc9; color: #f4f4f4; }
+  input.text, select.text { font-size: 16px; padding: 10px; width: 100%; border: 1px solid #c8c8cc; border-radius: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .progress { display: flex; justify-content: space-between; font-size: 12px; color: #6b6b70; margin-bottom: 6px; }
+  .msg { background: #fff; border-radius: 12px; padding: 12px 14px; font-size: 16px; line-height: 1.45; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .msg .from { font-size: 12px; color: #6b6b70; margin-bottom: 4px; }
+  .ai-tag { font-size: 12px; color: #6b6b70; margin: 12px 2px 6px; }
+
+  /* ---------- Baseline: standard mobile form ---------- */
+  .bl-form { background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .bl-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eee; }
+  .bl-row:last-child { border-bottom: 0; }
+  .bl-row label { font-size: 14px; color: #3a3a3c; }
+  .bl-row select, .bl-row input { font-size: 16px; height: 32px; width: 150px; padding: 2px 6px;
+    border: 1px solid #c8c8cc; border-radius: 6px; background: #fafafa; color: #1c1c1e; }
+  .bl-submit { margin-top: 12px; width: 120px; margin-left: auto; display: block; border: 0; border-radius: 8px;
+    padding: 9px 12px; font-size: 15px; font-weight: 600; background: #2f5bea; color: #fff; }
+
+  /* ---------- Large-target conditions ---------- */
+  .card { background: #fff; border-radius: 14px; margin: 10px 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden;
+    border: 2px solid transparent; }
+  .card.done { border-color: #2e7d32; }
+  .card .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6b6b70; padding: 10px 14px 0; }
+  .card .main { display: flex; }
+  .confirm { flex: 1; border: 0; background: none; text-align: left; padding: 8px 14px 14px; font-size: 24px; font-weight: 650;
+    color: #1c1c1e; min-height: 64px; cursor: pointer; }
+  .confirm .hint { display: block; font-size: 12px; font-weight: 500; color: #2f5bea; margin-top: 2px; }
+  .card.done .confirm .hint { color: #2e7d32; }
+  .fix { width: 92px; border: 0; border-left: 1px solid #eee; background: #fff6e8; color: #a15c00; font-size: 16px; font-weight: 650; cursor: pointer; }
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; }
+  .chip { border: 2px solid #d5d8e2; background: #f7f8fb; border-radius: 12px; min-height: 52px; font-size: 17px; font-weight: 600; color: #1c1c1e; cursor: pointer; }
+  .chip.sel { border-color: #2e7d32; background: #e8f5e9; }
+  .chip.alt { border-color: #2f5bea; }
+  .voice { display: flex; align-items: center; gap: 10px; padding: 0 12px 10px; }
+  .mic { width: 56px; height: 56px; border-radius: 50%; border: 0; background: #2f5bea; color: #fff; font-size: 24px; cursor: pointer; flex: none; }
+  .mic.on { background: #c62828; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(198,40,40,.15); } }
+  .heard { font-size: 14px; color: #3a3a3c; }
+  .next { position: sticky; bottom: 10px; }
+  .scale { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .scale button { height: 48px; border-radius: 10px; border: 2px solid #d5d8e2; background: #fff; font-size: 17px; font-weight: 600; }
+  .scale button.sel { border-color: #2f5bea; background: #e8eefc; }
+  table.small { font-size: 12px; border-collapse: collapse; width: 100%; }
+  table.small td, table.small th { border-bottom: 1px solid #eee; padding: 4px; text-align: left; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* =====================================================================
+   TapFix study app. Single file, no server, no live model.
+   Conditions: B = Baseline (small dropdowns + keyboard)
+               L = Large-touch (large confirm targets, chip repair)
+               T = TapFix (large confirm targets, chip OR voice repair)
+   Data: 30 scenarios x 3 paraphrases = 3 matched sets (A, B, C) of 30 records.
+   Each record has 3 fields; 18 of 90 fields per set carry a planted near-miss error.
+   ===================================================================== */
+
+const VERSION = "1.1";
+// Self-run link: index.html?p=N opens the participant flow for participant N (fixed full length, Confirm-all mode).
+const URLP = new URLSearchParams(location.search);
+const SELF_PID = parseInt(URLP.get("p"), 10) > 0 ? parseInt(URLP.get("p"), 10) : null;
+const FIELDS = ["category", "product", "action"];
+const FIELD_LABEL = { category: "Category", product: "Product", action: "Requested action" };
+const OPTIONS = {
+  category: ["Billing", "Delivery", "Account", "Technical", "Returns"],
+  product: ["Headphones", "Earbuds", "Laptop", "Tablet", "Phone", "Smartwatch"],
+  action: ["Refund", "Replacement", "Repair", "Cancel", "Information"]
+};
+const PRODUCT_PAIR = { Headphones: "Earbuds", Earbuds: "Headphones", Laptop: "Tablet", Tablet: "Laptop", Phone: "Smartwatch", Smartwatch: "Phone" };
+const CAT_MISS = { Delivery: "Returns", Returns: "Delivery", Billing: "Account", Account: "Billing", Technical: "Returns" };
+function actionMiss(cat, act) {
+  if (act === "Information") return { Billing: "Refund", Technical: "Repair", Account: "Cancel", Delivery: "Cancel", Returns: "Refund" }[cat];
+  return { Refund: "Replacement", Replacement: "Refund", Repair: "Replacement", Cancel: "Refund" }[act];
+}
+
+// [category, action, paraphrase for set A, set B, set C]. {p} = product (lower case in text).
+const SCENARIOS = [
+  ["Delivery","Replacement","My {p} showed up with a cracked case and the box was crushed in shipping. Please send me a new one.","The courier left my {p} out in the rain and it arrived damaged. I'd like a replacement shipped out.","My {p} arrived dented from the delivery. I don't want my money back, just a fresh one."],
+  ["Billing","Refund","I was charged twice for the same {p} order. Please refund the extra charge.","My card shows two payments for one {p}. I want the duplicate payment refunded.","You billed me two times for my {p}. Please refund the second charge."],
+  ["Technical","Repair","My {p} stopped turning on after the latest update. It's under warranty, can you fix it?","The charging port on my {p} is loose and it won't charge. Please repair it under warranty.","My {p} keeps freezing and restarting by itself. Please repair it, I don't want a new one."],
+  ["Account","Information","How do I change the email address on my account? I bought a {p} and want receipts sent elsewhere.","I forgot my password and can't sign in to see my {p} order. What are the steps to reset it?","Where in my account settings can I update my saved address? I'm ordering a {p} next week."],
+  ["Delivery","Cancel","My {p} still hasn't shipped after two weeks. Please cancel the order.","The tracking for my {p} hasn't moved in ten days. I'd rather just cancel it.","It's been three weeks and my {p} is still not shipped. Cancel my order, please."],
+  ["Returns","Refund","I changed my mind about the {p}. I'm sending it back and want my money returned.","The {p} works fine but I don't need it anymore. I'm returning it for a full refund.","I'm sending back the unopened {p}. Please put the money back on my card."],
+  ["Technical","Information","How do I connect my {p} to Bluetooth? The manual doesn't explain it.","What's the right way to update the software on my {p}? Nothing is broken, I just want to know.","Can you tell me how to turn on battery saver on my {p}? I couldn't find the setting."],
+  ["Billing","Information","There's a charge on my statement for a {p} protection plan. What is it for?","Why was I charged a service fee on my {p} order? I just want the bill explained.","My invoice for the {p} has a line I don't recognize. Can you explain what it is?"],
+  ["Returns","Replacement","I picked the wrong color when I ordered my {p}. I'll send it back, please exchange it for black.","I ordered the wrong size {p} by mistake. I'm returning it and want the right size, not a refund.","My mistake, I chose silver instead of gold for my {p}. I'll ship it back, please send the gold one."],
+  ["Technical","Replacement","The battery in my {p} is swollen and unsafe. A repair isn't enough, please send a new unit.","My {p} has broken down for the third time. I don't want another repair, I want a replacement.","My {p} makes a loud buzzing noise even after your repair. Please replace it with a working one."],
+  ["Delivery","Information","Where is my {p}? The tracking page just says 'in transit'. What's the expected date?","Can you tell me which courier is bringing my {p}? I want to know when to be home.","My {p} order says shipped but has no tracking number. Where can I find it?"],
+  ["Delivery","Refund","My {p} was marked delivered but it never came. I don't want another one, just refund me.","The courier lost my {p} package. Please refund my money instead of resending.","My {p} never arrived and I already bought one elsewhere. I'd like a refund."],
+  ["Billing","Refund","The price of the {p} dropped the day after I paid. Please refund me the difference.","My discount code for the {p} wasn't applied at checkout. Please refund the discount amount.","I was charged the full price for my {p} even though it was on sale. Refund the difference, please."],
+  ["Technical","Repair","One of the buttons on my {p} stopped working. Can you repair it? It's only two months old.","My {p} won't hold a charge anymore. Please fix the battery under warranty.","The sound on my {p} keeps cutting out. I'd like it repaired, please."],
+  ["Account","Information","How do I add my partner as a second user on my account? We share the {p}.","Can you tell me how to turn on two-step login for my account? I just registered my {p}.","How do I change the name on my account? It shows my old name on the {p} order."],
+  ["Returns","Information","What's your return window for a {p}? I might send mine back.","Do I need the original box to return my {p}? I haven't decided yet.","Is there a fee for returning a {p}? I'm thinking about sending it back."],
+  ["Billing","Cancel","I was charged more than the listed price for my {p}. Cancel the order before it ships.","Checkout charged me a hidden fee for the {p}. I don't accept that, please cancel the order.","The total for my {p} was higher than the price shown. Please cancel that order."],
+  ["Technical","Repair","My {p} gets very hot while charging. Please repair it, I'd like to keep the same one.","The screen on my {p} flickers constantly. Please send it in for repair.","My {p} disconnects every few minutes. Can you fix it? I'd like to keep this unit."],
+  ["Delivery","Replacement","The box arrived but the {p} inside was missing its charger. Please send a complete one.","I got the {p} box today and it was empty except for the cable. Send me the actual item.","The {p} was delivered with a shattered part from the trip. Please ship a new one."],
+  ["Returns","Refund","The {p} isn't what I expected. I'm returning it within 30 days and want a refund.","I'd like to return the {p} I got last week and get my money back.","I'm returning the {p}, it just isn't for me. Please refund my card."],
+  ["Billing","Information","My payment for the {p} said declined, but I see a pending charge. What does that mean?","Why does my receipt for the {p} show a different amount than my bank? Please explain.","I see two small test charges after buying my {p}. What are those?"],
+  ["Technical","Information","Is my {p} compatible with a Windows computer? I want to check before setting it up.","How do I reset my {p} to factory settings? It works, I'm just giving it away.","What does the blinking orange light on my {p} mean? It still works fine."],
+  ["Account","Information","How do I turn on email alerts for my account? I want updates about my {p}.","Where can I see my order history in my account? I need the date I bought my {p}.","How do I remove a saved card from my account? I used it for the {p}."],
+  ["Delivery","Cancel","The delivery date for my {p} just moved back a month. Please cancel the order.","My {p} shipment is delayed again with no new date. I want to cancel it.","Your site says my {p} won't arrive until next month. Cancel the order, please."],
+  ["Technical","Replacement","My {p} overheats so badly it shut off twice. I want a new unit, not a repair.","The {p} you repaired failed again after a week. Please just replace it.","My {p} has a dead spot on the screen that keeps spreading. Please replace the whole unit."],
+  ["Returns","Replacement","My {p} was a gift and they already have this color. I'll return it, please exchange it for blue.","I ordered the {p} in the wrong model by mistake. I'm returning it for the correct model.","I want to return my {p} and swap it for the larger version. No refund needed."],
+  ["Billing","Refund","I canceled my {p} order in time but was still charged. Please refund it.","My {p} order was charged in the wrong currency and cost more. Refund the extra amount.","I paid shipping for my {p} even though shipping was free. Please refund the shipping fee."],
+  ["Delivery","Information","Can I change the delivery time for my {p}? I won't be home on Friday.","Will someone need to sign for my {p} when it's delivered? Just checking.","Can my {p} be left with a neighbor? What are my delivery options?"],
+  ["Technical","Repair","The microphone on my {p} stopped picking up my voice. Please repair it.","My {p} won't connect to Wi-Fi or Bluetooth anymore. Can you fix it?","The volume button on my {p} is stuck. Please repair it under warranty."],
+  ["Returns","Information","Can I return my {p} at a store instead of mailing it? Just asking for now.","How long does a refund take after I return a {p}? I haven't sent it yet.","Do you accept returns on a {p} that was opened? I'm not sure I'll keep it."]
+];
+const PRACTICE = [
+  ["Billing","Refund","Headphones","I was charged for gift wrap on my {p} but didn't ask for it. Please refund it.", null],
+  ["Technical","Repair","Tablet","The touch screen on my {p} stopped responding. Please repair it.", "action"],
+  ["Delivery","Information","Phone","When will my {p} arrive? The tracking hasn't updated.", null],
+  ["Returns","Refund","Laptop","I'm returning my {p} because I don't need it. I want a refund.", "category"]
+];
+
+// ---------- Build the three matched record sets ----------
+function buildSets() {
+  const sets = {};
+  ["A", "B", "C"].forEach((setName, s) => {
+    sets[setName] = SCENARIOS.map((sc, i) => {
+      const product = OPTIONS.product[(i + 2 * s) % 6];
+      const truth = { category: sc[0], product, action: sc[1] };
+      const sugg = Object.assign({}, truth);
+      let errField = null;
+      if (i < 18) { // scenarios 1..18 carry one planted error; which field rotates by set
+        errField = FIELDS[(i + s) % 3];
+        if (errField === "category") sugg.category = CAT_MISS[truth.category];
+        if (errField === "product") sugg.product = PRODUCT_PAIR[truth.product];
+        if (errField === "action") sugg.action = actionMiss(truth.category, truth.action);
+      }
+      return { id: setName + String(i + 1).padStart(2, "0"), scenario: i + 1, set: setName,
+        text: sc[2 + s].replace("{p}", product.toLowerCase()), truth, sugg, errField };
+    });
+  });
+  sets.P = PRACTICE.map((pr, i) => {
+    const truth = { category: pr[0], product: pr[2], action: pr[1] };
+    const sugg = Object.assign({}, truth);
+    if (pr[4] === "category") sugg.category = CAT_MISS[truth.category];
+    if (pr[4] === "action") sugg.action = actionMiss(truth.category, truth.action);
+    return { id: "P" + (i + 1), scenario: 0, set: "P", text: pr[3].replace("{p}", pr[2].toLowerCase()), truth, sugg, errField: pr[4] };
+  });
+  return sets;
+}
+const SETS = buildSets();
+
+// ---------- Counterbalancing ----------
+// All 6 orders of 3 conditions; participant p uses order (p-1) mod 6.
+const ORDERS = [["B","L","T"],["B","T","L"],["L","B","T"],["L","T","B"],["T","B","L"],["T","L","B"]];
+// Record set is tied to the condition (not the position), rotated so that over 12 participants
+// every condition is paired with every set exactly 4 times and sits in every position exactly 4 times.
+function planFor(pid) {
+  const order = ORDERS[(pid - 1) % 6];
+  const g = ((pid - 1) + Math.floor((pid - 1) / 6)) % 3;
+  const setOf = { B: "ABC"[g], L: "ABC"[(g + 1) % 3], T: "ABC"[(g + 2) % 3] };
+  return order.map(c => ({ cond: c, set: setOf[c] }));
+}
+const COND_NAME = { B: "Standard form", L: "Large tap", T: "TapFix (tap or speak)" };
+
+// Short sessions use the odd-numbered scenarios: 15 records, 9 planted errors (3 per field).
+function mainList(set) { return SETS[set].filter(r => S.len !== "short" || (r.scenario - 1) % 2 === 0); }
+
+// ---------- Seeded shuffle ----------
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function shuffle(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ---------- Session state (persisted so a reload resumes) ----------
+const LS_KEY = "tapfix_session_v1", LS_DONE = "tapfix_done_v1";
+let S = null;
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+function now() { return Math.round(performance.timeOrigin + performance.now()); }
+// Time the page spends hidden (participant switched apps). Each trial row records hidden_ms so interrupted trials can be dropped.
+let hiddenAcc = 0, hiddenSince = null;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenSince = now(); logEv("page_hidden"); }
+  else if (hiddenSince !== null) { const d = now() - hiddenSince; hiddenAcc += d; hiddenSince = null; logEv("page_visible", { hidden_ms: d }); if (S) save(); }
+});
+function logEv(type, data) { if (!S) return; S.events.push(Object.assign({ t: now(), pid: S.pid, block: S.blockIdx, phase: S.phase, trial: S.trialIdx, type }, data || {})); }
+
+// ---------- Speech ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SYN = {
+  category: { bill: "Billing", billing: "Billing", charge: "Billing", payment: "Billing", deliver: "Delivery", delivery: "Delivery", shipping: "Delivery", shipment: "Delivery",
+    account: "Account", login: "Account", tech: "Technical", technical: "Technical", return: "Returns", returns: "Returns" },
+  product: { headphone: "Headphones", headphones: "Headphones", earbud: "Earbuds", earbuds: "Earbuds", "ear buds": "Earbuds", "ear bud": "Earbuds", laptop: "Laptop", tablet: "Tablet",
+    phone: "Phone", smartwatch: "Smartwatch", "smart watch": "Smartwatch", watch: "Smartwatch" },
+  action: { refund: "Refund", "money back": "Refund", replace: "Replacement", replacement: "Replacement", exchange: "Replacement", "new one": "Replacement",
+    repair: "Repair", fix: "Repair", cancel: "Cancel", information: "Information", info: "Information", question: "Information" }
+};
+function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
+// Rank the field's closed vocabulary against all recognizer alternatives.
+function rankOptions(field, transcripts) {
+  const scores = {}; OPTIONS[field].forEach(o => scores[o] = 0);
+  transcripts.forEach((tr, rank) => {
+    const t = tr.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim(); if (!t) return;
+    const w = 1 / (rank + 1);
+    Object.entries(SYN[field]).forEach(([k, v]) => { if ((" " + t + " ").includes(" " + k + " ")) scores[v] += 2 * w; });
+    t.split(" ").forEach(word => OPTIONS[field].forEach(o => {
+      const ol = o.toLowerCase(), sim = 1 - lev(word, ol) / Math.max(word.length, ol.length);
+      if (sim >= 0.6) scores[o] += sim * w;
+    }));
+  });
+  return OPTIONS[field].slice().sort((a, b) => scores[b] - scores[a]).filter(o => scores[o] > 0);
+}
+
+// ---------- Rendering helpers ----------
+const app = document.getElementById("app");
+function h(html) { app.innerHTML = html; window.scrollTo(0, 0); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z]/g, ""); }
+
+// ---------- Screens ----------
+function screenHome() {
+  const saved = localStorage.getItem(LS_KEY);
+  const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]");
+  h(`<h1>TapFix study</h1>
+    <div class="panel">
+      <label class="muted">Participant number (1 to 12, pilots 90+)</label>
+      <input id="pid" class="text" type="number" inputmode="numeric" min="1" max="99">
+      <div id="planview" class="muted" style="margin-top:8px"></div>
+      <label class="muted" style="display:block;margin-top:10px">Confirmation mode (keep the same for every participant)</label>
+      <label class="muted" style="display:block;margin-top:10px">Session length (keep the same for every participant)</label>
+      <select id="len" class="text"><option value="full">Full: 30 screens per condition (18 planted errors), about 25 min</option><option value="short">Short: 15 screens per condition (9 planted errors), about 13 min</option></select>
+      <select id="mode" class="text" style="margin-top:6px"><option value="all">One "Confirm all" tap per record (recommended)</option><option value="each">Confirm each field separately</option></select>
+      <button class="btn" id="start">Start session</button>
+    </div>
+    ${saved ? `<div class="panel"><b>Unfinished session found</b> (P${esc(JSON.parse(saved).pid)}).
+      <button class="btn" id="resume">Resume it</button><button class="btn secondary" id="discard">Discard it</button></div>` : ""}
+    <div class="panel">
+      <div><b>Device check.</b> Speech recognition: ${SR ? "available" : "<span style='color:#c62828'>NOT available in this browser. Use Chrome on Android or Safari on iPhone, over https.</span>"}</div>
+      <div class="muted">Secure context: ${window.isSecureContext ? "yes" : "no (voice will not work)"}</div>
+      <button class="btn secondary" id="mictest">Test the microphone</button><div id="mtres" class="muted"></div>
+    </div>
+    <div class="panel">
+      <b>Saved data on this device:</b> ${done.length} finished session(s) ${done.map(d => "P" + d.pid).join(", ")}
+      <button class="btn secondary" id="exportAll">Download all data (CSV + JSON)</button>
+      <button class="btn danger" id="wipe">Delete all data on this device</button>
+      <div class="muted">Version ${VERSION}. Data never leaves this device unless you download it.</div>
+    </div>`);
+  const pidEl = document.getElementById("pid");
+  document.getElementById("mode").value = localStorage.getItem("tapfix_mode") || "all";
+  document.getElementById("len").value = localStorage.getItem("tapfix_len") || "full";
+  pidEl.oninput = () => { const p = parseInt(pidEl.value, 10); document.getElementById("planview").textContent =
+    p > 0 ? "Order: " + planFor(p).map(b => COND_NAME[b.cond] + " (set " + b.set + ")").join("  >  ") : ""; };
+  document.getElementById("start").onclick = () => {
+    const p = parseInt(pidEl.value, 10); if (!(p > 0)) { alertBox("Enter a participant number."); return; }
+    if (done.some(d => d.pid === p) && !confirm("P" + p + " already has saved data on this device. Run again anyway?")) return;
+    localStorage.setItem("tapfix_mode", document.getElementById("mode").value);
+    localStorage.setItem("tapfix_len", document.getElementById("len").value);
+    S = { version: VERSION, mode: document.getElementById("mode").value, len: document.getElementById("len").value, pid: p, started: new Date().toISOString(), ua: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio],
+      plan: planFor(p), blockIdx: 0, phase: "intro", trialIdx: 0, trials: [], ratings: [], events: [] };
+    save(); route();
+  };
+  if (saved) {
+    document.getElementById("resume").onclick = () => { S = JSON.parse(saved); logEv("resume"); route(); };
+    document.getElementById("discard").onclick = () => { if (confirm("Discard the unfinished session?")) { localStorage.removeItem(LS_KEY); screenHome(); } };
+  }
+  document.getElementById("mictest").onclick = () => {
+    const out = document.getElementById("mtres"); if (!SR) { out.textContent = "Not supported."; return; }
+    const r = new SR(); r.lang = "en-US"; r.maxAlternatives = 3; out.textContent = "Listening... say 'replacement'.";
+    r.onresult = e => { out.textContent = "Heard: " + Array.from(e.results[0]).map(a => a.transcript).join(" | "); };
+    r.onerror = e => { out.textContent = "Error: " + e.error; }; r.start();
+  };
+  document.getElementById("exportAll").onclick = exportAll;
+  document.getElementById("wipe").onclick = () => { if (confirm("Delete ALL study data on this device? Download it first.")) { localStorage.removeItem(LS_DONE); localStorage.removeItem(LS_KEY); screenHome(); } };
+}
+function screenWelcome() {
+  const saved = localStorage.getItem(LS_KEY);
+  if (saved && JSON.parse(saved).pid === SELF_PID) { S = JSON.parse(saved); logEv("resume"); return route(); }
+  const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]");
+  if (done.some(d => d.pid === SELF_PID)) { S = done.filter(d => d.pid === SELF_PID).pop(); return screenDone(); }
+  const phone = window.matchMedia("(pointer: coarse)").matches;
+  const sel = (id, opts) => `<select id="${id}" class="text"><option value="">Choose...</option>${opts.map(o => `<option>${o}</option>`).join("")}</select>`;
+  h(`<h1>TapFix study</h1>
+    ${phone ? "" : `<div class="panel" style="background:#fdecea"><b>Please open this link on your phone.</b> The study is about phone interfaces, so a laptop or desktop cannot be used.</div>`}
+    <div class="panel">
+      <p>Thank you for helping with my CSE 518 (Human-Computer Interaction) course project at Stony Brook University.</p>
+      <p>You will check values that an AI filled in for short customer-support messages, and fix the wrong ones, using three different phone interfaces. It takes about <b>25 minutes</b>.</p>
+      <p><b>Before you start:</b> sit somewhere quiet where you can speak a single word out loud, hold the phone in your hand, and do not switch to other apps until the end. If you get interrupted, just come back to this link and it will continue where you left off.</p>
+      <p class="muted">What is recorded: your answers, your taps and timings, and the words the speech recognizer heard. No name, no audio, no contacts. Speech recognition is done by your phone's browser. You can stop at any time by closing the page. Your data is only sent if you tap "Send my results" at the end.</p>
+    </div>
+    <div class="panel">
+      <label class="muted">Age range</label>${sel("age", ["18 to 24", "25 to 34", "35 to 44", "45 or older"])}
+      <label class="muted" style="display:block;margin-top:10px">How often do you use voice input (dictation, voice assistants) on your phone?</label>${sel("voice", ["Daily", "Weekly", "Monthly", "Rarely or never"])}
+      <label class="muted" style="display:block;margin-top:10px">Is English your first language?</label>${sel("eng", ["Yes", "No"])}
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:15px"><input type="checkbox" id="consent" style="width:22px;height:22px"> I am 18 or older and I agree to take part.</label>
+    </div>
+    <div class="panel">
+      <div><b>Microphone check.</b> ${SR && window.isSecureContext ? "" : "<span style='color:#c62828'>Speech recognition is not available in this browser. Please use Chrome on Android or Safari on iPhone.</span>"}</div>
+      <button class="btn secondary" id="mictest">Test the microphone</button><div id="mtres" class="muted"></div>
+    </div>
+    <button class="btn" id="start">Start the study</button>`);
+  document.getElementById("mictest").onclick = () => {
+    const out = document.getElementById("mtres"); if (!SR) { out.textContent = "Not supported in this browser."; return; }
+    const r = new SR(); r.lang = "en-US"; r.maxAlternatives = 3; out.textContent = "Listening... say 'replacement'.";
+    r.onresult = e => { out.textContent = "Heard: " + Array.from(e.results[0]).map(a => a.transcript).join(" | "); };
+    r.onerror = e => { out.textContent = "Error: " + e.error + ". Check that this site may use the microphone."; }; r.start();
+  };
+  document.getElementById("start").onclick = () => {
+    const v = id => document.getElementById(id).value;
+    if (!v("age") || !v("voice") || !v("eng")) { alertBox("Please answer the three questions."); return; }
+    if (!document.getElementById("consent").checked) { alertBox("Please tick the consent box to continue."); return; }
+    S = { version: VERSION, self: true, mode: "all", len: "full", pid: SELF_PID, started: new Date().toISOString(), ua: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio],
+      coarse_pointer: phone, speech: !!SR, demo: { age: v("age"), voice_use: v("voice"), english_first: v("eng") },
+      plan: planFor(SELF_PID), blockIdx: 0, phase: "intro", trialIdx: 0, trials: [], ratings: [], events: [] };
+    save(); route();
+  };
+}
+function alertBox(msg) { const d = document.createElement("div"); d.className = "panel"; d.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;background:#333;color:#fff;z-index:9";
+  d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+
+const INSTR = {
+  B: `<p>Each screen shows a customer message and three values an AI filled in.</p>
+      <p>Check each value against the message. If one is wrong, change it with the dropdown, or retype it in the Product box. Then tap <b>Submit</b>.</p>`,
+  LA: `<p>Each screen shows a customer message and three values an AI filled in.</p>
+      <p>If a value is wrong, <b>tap it</b> and tap the right option. When everything is right, tap <b>Confirm all</b>.</p>`,
+  TA: `<p>Each screen shows a customer message and three values an AI filled in.</p>
+      <p>If a value is wrong, <b>tap it</b> and <b>say</b> the right value, or tap it. If it hears you wrong, tap the right option. When everything is right, tap <b>Confirm all</b>.</p>`,
+  L: `<p>Each screen shows a customer message and three values an AI filled in.</p>
+      <p>Tap a value to <b>confirm</b> it is right. If it is wrong, tap <b>Fix</b> and tap the right option. When all three are green, tap <b>Next</b>.</p>`,
+  T: `<p>Each screen shows a customer message and three values an AI filled in.</p>
+      <p>Tap a value to <b>confirm</b> it is right. If it is wrong, tap <b>Fix</b> and <b>say</b> the right value, or tap it. If it hears you wrong, tap the right option. When all three are green, tap <b>Next</b>.</p>`
+};
+function route() {
+  if (!S) return SELF_PID ? screenWelcome() : screenHome();
+  if (S.blockIdx >= S.plan.length) return screenDone();
+  const blk = S.plan[S.blockIdx];
+  if (S.phase === "intro") {
+    h(`<div class="progress"><span>P${S.pid}</span><span>Part ${S.blockIdx + 1} of 3</span></div>
+      <h1>Part ${S.blockIdx + 1}: ${COND_NAME[blk.cond]}</h1><div class="panel">${INSTR[(S.mode === "all" && blk.cond !== "B") ? blk.cond + "A" : blk.cond]}
+      <p>Some AI values are wrong. Work quickly, but get the values right.</p></div>
+      <button class="btn" id="go">Start ${SETS.P.length} practice screens</button>`);
+    document.getElementById("go").onclick = () => { S.phase = "practice"; S.trialIdx = 0; logEv("block_start", { cond: blk.cond, set: blk.set }); save(); route(); };
+  } else if (S.phase === "practice" || S.phase === "main") {
+    const list = S.phase === "practice" ? SETS.P : shuffle(mainList(blk.set), S.pid * 100 + S.blockIdx);
+    if (S.trialIdx >= list.length) {
+      if (S.phase === "practice") {
+        h(`<h1>Practice done</h1><div class="panel"><p>Now ${mainList(blk.set).length} real screens. Same rules. Work quickly, but get the values right.</p></div><button class="btn" id="go">Start</button>`);
+        document.getElementById("go").onclick = () => { S.phase = "main"; S.trialIdx = 0; save(); route(); };
+      } else { S.phase = "rating"; save(); route(); }
+      return;
+    }
+    runTrial(blk.cond, list[S.trialIdx], list.length);
+  } else if (S.phase === "rating") {
+    let val = null;
+    h(`<h1>Part ${S.blockIdx + 1} done</h1><div class="panel"><p>Overall, how easy or hard was this part?</p>
+      <div class="scale">${[1,2,3,4,5,6,7].map(i => `<button data-v="${i}">${i}</button>`).join("")}</div>
+      <div class="row muted" style="justify-content:space-between"><span>Very hard</span><span>Very easy</span></div></div>
+      <button class="btn" id="go" disabled>Continue</button>`);
+    app.querySelectorAll(".scale button").forEach(b => b.onclick = () => { val = +b.dataset.v; app.querySelectorAll(".scale button").forEach(x => x.classList.toggle("sel", x === b)); document.getElementById("go").disabled = false; });
+    document.getElementById("go").onclick = () => { S.ratings.push({ pid: S.pid, block: S.blockIdx, cond: blk.cond, set: blk.set, seq: val });
+      logEv("block_end", { cond: blk.cond }); S.blockIdx++; S.phase = "intro"; S.trialIdx = 0; save(); route(); };
+  }
+}
+
+// ---------- One trial ----------
+function runTrial(cond, rec, total) {
+  const st = { final: Object.assign({}, rec.sugg), method: { category: "accept", product: "accept", action: "accept" },
+    edits: { category: 0, product: 0, action: 0 }, confirmed: { category: false, product: false, action: false },
+    voice: { category: [], product: [], action: [] }, voiceWrong: { category: 0, product: 0, action: 0 }, open: null, lastVoice: {} };
+  const t0 = now(), h0 = hiddenAcc;
+  logEv("trial_show", { rec: rec.id, cond });
+  const head = `<div class="progress"><span>${S.phase === "practice" ? "Practice" : "Screen"} ${S.trialIdx + 1} of ${total}</span><span>${COND_NAME[cond]}</span></div>
+    <div class="msg"><div class="from">Customer message</div>${esc(rec.text)}</div><div class="ai-tag">AI-filled values</div>`;
+
+  function finish() {
+    const t1 = now();
+    const row = { pid: S.pid, cond, set: rec.set, block: S.blockIdx, practice: S.phase === "practice" ? 1 : 0, trial: S.trialIdx, rec: rec.id, scenario: rec.scenario,
+      mode: S.mode, len: S.len || "full", t_start: t0, t_end: t1, ms: t1 - t0, hidden_ms: hiddenAcc - h0, err_field: rec.errField || "" };
+    let wrongAcc = 0, caught = 0, introduced = 0, correct = 0;
+    FIELDS.forEach(f => {
+      const fin = st.final[f], ok = norm(fin) === norm(rec.truth[f]), wasErr = rec.sugg[f] !== rec.truth[f];
+      row[f + "_sugg"] = rec.sugg[f]; row[f + "_truth"] = rec.truth[f]; row[f + "_final"] = fin; row[f + "_ok"] = ok ? 1 : 0;
+      row[f + "_method"] = st.method[f]; row[f + "_edits"] = st.edits[f]; row[f + "_voice_n"] = st.voice[f].length; row[f + "_voice_wrong"] = st.voiceWrong[f];
+      row[f + "_voice_heard"] = st.voice[f].map(v => v.heard.join("/")).join(" || ");
+      if (wasErr && norm(fin) === norm(rec.sugg[f])) wrongAcc++;
+      if (wasErr && ok) caught++;
+      if (!wasErr && !ok) introduced++;
+      if (ok) correct++;
+    });
+    Object.assign(row, { has_error: rec.errField ? 1 : 0, wrong_accepted: wrongAcc, caught, introduced, fields_correct: correct, all_correct: correct === 3 ? 1 : 0 });
+    S.trials.push(row); logEv("trial_end", { rec: rec.id, ms: row.ms });
+    S.trialIdx++; save(); route();
+  }
+
+  if (cond === "B") {
+    const sel = f => `<select data-f="${f}">${OPTIONS[f].map(o => `<option${o === rec.sugg[f] ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+    h(head + `<div class="bl-form">
+      <div class="bl-row"><label>Category</label>${sel("category")}</div>
+      <div class="bl-row"><label>Product</label><input data-f="product" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" value="${esc(rec.sugg.product)}"></div>
+      <div class="bl-row"><label>Requested action</label>${sel("action")}</div>
+      <button class="bl-submit" id="submit">Submit</button></div>`);
+    app.querySelectorAll("select").forEach(el => {
+      el.onfocus = () => logEv("dd_open", { f: el.dataset.f });
+      el.onchange = () => { const f = el.dataset.f; st.final[f] = el.value; st.edits[f]++; st.method[f] = el.value === rec.sugg[f] ? "accept" : "dropdown"; logEv("dd_change", { f, v: el.value }); };
+    });
+    const inp = app.querySelector("input[data-f=product]");
+    inp.onfocus = () => logEv("kb_focus", { f: "product" });
+    inp.oninput = () => { st.final.product = inp.value.trim(); st.edits.product++; st.method.product = norm(inp.value) === norm(rec.sugg.product) ? "accept" : "keyboard"; };
+    inp.onblur = () => logEv("kb_blur", { f: "product", v: inp.value });
+    document.getElementById("submit").onclick = () => { logEv("submit"); finish(); };
+    return;
+  }
+
+  // Large-target conditions (L and T)
+  const ALL = S.mode === "all"; // "all": one Confirm-all tap per record; "each": confirm every field
+  let rec_ = null; // active recognizer
+  function stopRec() { if (rec_) { try { rec_.abort(); } catch (e) {} rec_ = null; } }
+  function render() {
+    h(head + FIELDS.map(f => {
+      const isOpen = st.open === f, done = ALL ? st.final[f] !== rec.sugg[f] : st.confirmed[f];
+      const alts = st.lastVoice[f] || [];
+      const mainHtml = ALL
+        ? `<div class="main"><button class="confirm" data-f="${f}">${esc(st.final[f])}<span class="hint">${isOpen ? (cond === "T" ? "Say or tap the right value below (tap here to close)" : "Tap the right value below (tap here to close)") : (done ? "&#10003; Changed. Tap to change again" : "Wrong? Tap to change")}</span></button></div>`
+        : `<div class="main"><button class="confirm" data-f="${f}">${esc(st.final[f])}<span class="hint">${done ? "&#10003; Confirmed" : "Tap to confirm"}</span></button>
+        <button class="fix" data-f="${f}">${isOpen ? "Close" : "Fix"}</button></div>`;
+      return `<div class="card ${done ? "done" : ""}" data-f="${f}"><div class="label">${FIELD_LABEL[f]}</div>
+        ${mainHtml}
+        ${isOpen ? `${cond === "T" ? `<div class="voice"><button class="mic" id="mic">&#127908;</button><div class="heard" id="heard">${SR ? "Listening starts automatically. Say the right value, or tap it below." : "Voice not available. Tap the right value."}</div></div>` : ""}
+          <div class="chips">${OPTIONS[f].map(o => `<button class="chip ${o === st.final[f] && done ? "sel" : ""} ${alts.includes(o) && o !== st.final[f] ? "alt" : ""}" data-f="${f}" data-v="${o}">${o}</button>`).join("")}</div>` : ""}
+      </div>`;
+    }).join("") + `<div class="next"><button class="btn" id="next" ${ALL || FIELDS.every(f => st.confirmed[f]) ? "" : "disabled"}>${ALL ? "Confirm all and continue" : "Next"}</button></div>`);
+    app.querySelectorAll(".confirm").forEach(b => b.onclick = () => { const f = b.dataset.f; stopRec();
+      if (ALL) { if (st.open === f) { st.open = null; logEv("fix_close", { f }); render(); return; }
+        st.open = f; logEv("fix_open", { f }); render(); if (cond === "T" && SR) listen(f); return; }
+      if (st.confirmed[f] && st.open !== f) { st.confirmed[f] = false; logEv("unconfirm", { f }); } else { st.confirmed[f] = true; st.open = null; logEv("confirm", { f, v: st.final[f] }); }
+      render(); });
+    app.querySelectorAll(".fix").forEach(b => b.onclick = () => { const f = b.dataset.f; stopRec();
+      if (st.open === f) { st.open = null; logEv("fix_close", { f }); render(); return; }
+      st.open = f; logEv("fix_open", { f }); render(); if (cond === "T" && SR) listen(f); });
+    app.querySelectorAll(".chip").forEach(b => b.onclick = () => { const f = b.dataset.f, v = b.dataset.v; stopRec();
+      if (st.method[f] === "voice" && v !== st.final[f]) st.voiceWrong[f]++;
+      st.final[f] = v; st.edits[f]++; st.method[f] = v === rec.sugg[f] ? "accept" : (st.method[f] === "voice" ? "voice+chip" : "chip");
+      st.confirmed[f] = true; st.open = null; st.lastVoice[f] = []; logEv("chip", { f, v }); render(); });
+    const mic = document.getElementById("mic");
+    if (mic) mic.onclick = () => { if (rec_) { stopRec(); mic.classList.remove("on"); logEv("mic_stop"); } else listen(st.open); };
+    document.getElementById("next").onclick = () => { stopRec(); logEv("next"); finish(); };
+  }
+  function listen(f) {
+    if (!SR) return;
+    const r = new SR(); rec_ = r; r.lang = "en-US"; r.maxAlternatives = 5; r.interimResults = false; r.continuous = false;
+    const tStart = now(); let gotResult = false;
+    const mic = document.getElementById("mic"); if (mic) mic.classList.add("on");
+    logEv("voice_start", { f });
+    r.onspeechstart = () => logEv("voice_speech", { f });
+    r.onresult = e => {
+      gotResult = true;
+      const heard = Array.from(e.results[0]).map(a => a.transcript);
+      const ranked = rankOptions(f, heard);
+      logEv("voice_result", { f, heard, ranked, latency: now() - tStart });
+      st.voice[f].push({ heard, ranked });
+      if (rec_ !== r) return;
+      rec_ = null;
+      if (ranked.length) {
+        if (st.method[f] === "voice" && ranked[0] !== st.final[f]) st.voiceWrong[f]++;
+        st.final[f] = ranked[0]; st.edits[f]++; st.method[f] = ranked[0] === rec.sugg[f] ? "accept" : "voice";
+        st.confirmed[f] = true; st.lastVoice[f] = ranked.slice(1, 3);
+        render(); // keep card open so a mishearing costs one tap
+        const hd = document.getElementById("heard"); if (hd) hd.innerHTML = `Heard "<b>${esc(heard[0])}</b>". Set to <b>${esc(ranked[0])}</b>. Wrong? Tap the right one.`;
+      } else {
+        const hd = document.getElementById("heard"); if (hd) hd.innerHTML = `Heard "${esc(heard[0] || "")}", no match. Tap the mic to retry, or tap a value.`;
+        const m = document.getElementById("mic"); if (m) m.classList.remove("on");
+      }
+    };
+    r.onerror = e => { logEv("voice_error", { f, err: e.error }); const hd = document.getElementById("heard"); if (hd && e.error !== "aborted") hd.textContent = "Didn't catch that (" + e.error + "). Tap the mic to retry, or tap a value."; };
+    r.onend = () => { if (rec_ === r) rec_ = null; const m = document.getElementById("mic"); if (m) m.classList.remove("on"); };
+    try { r.start(); } catch (e) { logEv("voice_error", { f, err: String(e) }); }
+  }
+  render();
+}
+
+// ---------- End + export ----------
+function screenDone() {
+  if (!S.finished) { S.finished = new Date().toISOString(); logEv("session_end");
+    const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]"); done.push(S); localStorage.setItem(LS_DONE, JSON.stringify(done)); save(); }
+  const main = S.trials.filter(t => !t.practice);
+  const by = c => main.filter(t => t.cond === c);
+  const sum = c => { const r = by(c); return { n: r.length, ms: r.length ? Math.round(r.reduce((a, t) => a + t.ms, 0) / r.length) : 0,
+    wa: r.reduce((a, t) => a + t.wrong_accepted, 0), errs: r.reduce((a, t) => a + t.has_error, 0), caught: r.reduce((a, t) => a + t.caught, 0), intro: r.reduce((a, t) => a + t.introduced, 0) }; };
+  if (S.self) {
+    h(`<h1>All done. Thank you!</h1>
+      <div class="panel"><p><b>One last step:</b> tap the button below and send the file back to the person who sent you the link (the same chat or email is fine).</p>
+      <button class="btn" id="send">Send my results</button><div id="sendres" class="muted"></div>
+      <p class="muted">If sending does not work, tap "Save the file instead", then attach the downloaded file to a message.</p>
+      <button class="btn secondary" id="dl">Save the file instead</button></div>`);
+    document.getElementById("send").onclick = () => shareSession(S);
+    document.getElementById("dl").onclick = () => download(sessionFileName(S), JSON.stringify([S]), "application/json");
+    return;
+  }
+  h(`<h1>All done. Thank you!</h1><div class="panel"><p>Please hand the phone back to the researcher.</p></div>
+    <div class="panel"><b>Researcher summary (P${S.pid})</b>
+      <table class="small"><tr><th>Cond</th><th>n</th><th>mean ms</th><th>wrong accepted</th><th>caught</th><th>introduced</th></tr>
+      ${["B","L","T"].map(c => { const s = sum(c); return `<tr><td>${c}</td><td>${s.n}</td><td>${s.ms}</td><td>${s.wa}/${s.errs}</td><td>${s.caught}</td><td>${s.intro}</td></tr>`; }).join("")}</table>
+      <button class="btn" id="dl">Download this participant's data</button>
+      <button class="btn secondary" id="home">Finish and go to start screen</button></div>`);
+  document.getElementById("dl").onclick = () => exportSessions([S], "P" + S.pid);
+  document.getElementById("home").onclick = () => { localStorage.removeItem(LS_KEY); S = null; screenHome(); };
+}
+function toCSV(rows) {
+  if (!rows.length) return "";
+  const cols = Object.keys(rows[0]);
+  const q = v => { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return cols.join(",") + "\n" + rows.map(r => cols.map(c => q(r[c])).join(",")).join("\n") + "\n";
+}
+function download(name, text, type) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function exportSessions(sessions, tag) {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  download(`tapfix_trials_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.trials)), "text/csv");
+  setTimeout(() => download(`tapfix_ratings_${tag}_${stamp}.csv`, toCSV(sessions.flatMap(s => s.ratings)), "text/csv"), 400);
+  setTimeout(() => download(`tapfix_full_${tag}_${stamp}.json`, JSON.stringify(sessions), "application/json"), 800);
+}
+function sessionFileName(s) { return `tapfix_full_P${s.pid}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`; }
+async function shareSession(s) {
+  const out = document.getElementById("sendres"), name = sessionFileName(s), text = JSON.stringify([s]);
+  const file = new File([text], name, { type: "application/json" });
+  logEv("share_try"); save();
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "TapFix results P" + s.pid }); out.textContent = "Sent. Thank you! You can close this page."; logEv("share_ok"); save(); }
+    catch (e) { out.textContent = e.name === "AbortError" ? "Cancelled. Tap Send my results again." : "Sending failed (" + e.name + "). Use Save the file instead."; }
+  } else { out.textContent = "This browser cannot send files directly. The file is being saved instead; attach it to a message."; download(name, text, "application/json"); }
+}
+function exportAll() { const done = JSON.parse(localStorage.getItem(LS_DONE) || "[]"); if (!done.length) { alertBox("No finished sessions yet."); return; } exportSessions(done, "ALL"); }
+
+window.TAPFIX = { SETS, planFor, rankOptions }; // for testing
+route();
+</script>
+</body>
+</html>
